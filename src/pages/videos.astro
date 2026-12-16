@@ -1,0 +1,241 @@
+---
+import { Icon } from "astro-icon/components";
+import { siteConfig, videoConfig } from "@/config";
+import I18nKey from "@/i18n/i18nKey";
+import { i18n } from "@/i18n/translation";
+import MainGridLayout from "@/layouts/MainGridLayout.astro";
+import type { VideoItem } from "@/types/config";
+
+if (siteConfig.pages.videos === false) {
+	return Astro.redirect("/404/");
+}
+
+const title = videoConfig.title || "视频";
+const description = videoConfig.description || "";
+const videos = videoConfig.videos || [];
+const allTags = [...new Set(videos.flatMap((v) => v.tags || []))].sort();
+
+function getEmbedUrl(video: VideoItem): string {
+	if (video.type === "bilibili") {
+		const bvMatch = video.src.match(/BV[0-9A-Za-z]+/);
+		const bvid = bvMatch ? bvMatch[0] : video.src.trim();
+		const page = video.page || 1;
+		return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bvid)}&page=${page}&high_quality=1&danmaku=0&autoplay=0`;
+	}
+	if (video.type === "youtube") {
+		const ytMatch = video.src.match(/(?:v=|youtu\.be\/|embed\/)([0-9A-Za-z_-]{11})/);
+		const id = ytMatch ? ytMatch[1] : video.src.trim();
+		return `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
+	}
+	return video.src;
+}
+---
+
+<MainGridLayout title={title} description={description}>
+  <div class="flex w-full rounded-(--radius-large) overflow-hidden relative min-h-32">
+    <div class="card-base z-10 px-9 py-6 relative w-full">
+      <!-- 页面标题和描述 -->
+      <div class="mb-4">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="h-8 w-8 rounded-lg bg-(--primary) flex items-center justify-center text-white dark:text-black/70">
+            <Icon name="material-symbols:video-library" class="text-[1.5rem]" />
+          </div>
+          <div class="text-3xl font-bold text-neutral-900 dark:text-neutral-100">
+            {title}
+          </div>
+        </div>
+        {description && (
+          <p class="text-base text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
+            {description}
+          </p>
+        )}
+      </div>
+
+      <!-- 搜索框 + 标签筛选 -->
+      {videos.length > 0 && (
+        <video-filter class="block mb-6">
+          <div class="relative mb-3">
+            <Icon
+              name="material-symbols:search"
+              class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 text-lg pointer-events-none"
+            />
+            <input
+              type="text"
+              data-search
+              placeholder="搜索视频..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-(--line-divider) bg-transparent text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500 focus:border-(--primary) focus:ring-1 focus:ring-(--primary) outline-none transition-all duration-200 text-sm"
+            />
+          </div>
+          {allTags.length > 0 && (
+            <div class="flex flex-wrap gap-2">
+              <button
+                data-tag="all"
+                class="btn-regular px-3 py-1.5 rounded-lg bg-(--primary) text-white hover:bg-(--primary) transition-colors duration-200 text-sm font-medium"
+              >
+                {i18n(I18nKey.all)}
+              </button>
+              {allTags.map((tag) => (
+                <button
+                  data-tag={tag}
+                  class="btn-regular px-3 py-1.5 rounded-lg bg-(--btn-regular-bg) text-(--btn-content) hover:bg-(--btn-regular-bg-hover) transition-colors duration-200 text-sm font-medium"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
+        </video-filter>
+      )}
+
+      <!-- 视频卡片网格 -->
+      {videos.length > 0 ? (
+        <>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-4">
+            {videos.map((video) => (
+              <article
+                class="video-card rounded-xl overflow-hidden border border-(--line-divider) bg-(--card-bg) flex flex-col transition-all duration-200 hover:shadow-md"
+                data-tags={(video.tags || []).join(",")}
+              >
+                <div class="relative w-full aspect-video bg-black overflow-hidden">
+                  {video.type === "mp4" ? (
+                    <video
+                      src={video.src}
+                      poster={video.poster}
+                      controls
+                      preload="metadata"
+                      playsinline
+                      class="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <iframe
+                      src={getEmbedUrl(video)}
+                      title={video.title}
+                      loading="lazy"
+                      allowfullscreen
+                      referrerpolicy="no-referrer"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                      class="w-full h-full border-0"
+                    />
+                  )}
+                </div>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <h3 class="text-lg font-bold text-neutral-900 dark:text-neutral-100 line-clamp-2">
+                    {video.title}
+                  </h3>
+                  {video.description && (
+                    <p class="text-sm text-neutral-600 dark:text-neutral-400 line-clamp-2">
+                      {video.description}
+                    </p>
+                  )}
+                  <div class="mt-auto pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+                    {video.date && (
+                      <span class="inline-flex items-center gap-1">
+                        <Icon name="material-symbols:calendar-today-outline" class="text-sm" />
+                        {video.date}
+                      </span>
+                    )}
+                    {video.tags && video.tags.length > 0 && (
+                      <div class="flex flex-wrap gap-1.5">
+                        {video.tags.map((tag) => (
+                          <span class="px-2 py-0.5 rounded-md bg-(--btn-regular-bg) text-(--btn-content)">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div class="videos-empty hidden flex-col items-center justify-center py-12 text-neutral-400 dark:text-neutral-500">
+            <Icon name="material-symbols:search-off-rounded" class="text-4xl mb-3" />
+            <div class="text-sm">{i18n(I18nKey.searchNoResults)}</div>
+          </div>
+        </>
+      ) : (
+        <div class="flex flex-col items-center justify-center py-16 text-neutral-400 dark:text-neutral-500">
+          <Icon name="material-symbols:video-library" class="text-6xl mb-4 opacity-50" />
+          <p class="text-lg mb-2">暂无视频</p>
+          <p class="text-sm opacity-75">可在 src/config/videoConfig.ts 中添加视频条目</p>
+        </div>
+      )}
+    </div>
+  </div>
+
+  <script slot="head" is:inline>
+    if (!customElements.get("video-filter")) {
+      class VideoFilter extends HTMLElement {
+        selectedTag = "all";
+
+        connectedCallback() {
+          this.addEventListener("click", this.handleClick);
+          const input = this.querySelector("[data-search]");
+          if (input) {
+            input.addEventListener("input", () => this.applyFilters());
+          }
+        }
+
+        disconnectedCallback() {
+          this.removeEventListener("click", this.handleClick);
+        }
+
+        handleClick(e) {
+          const button = e.target.closest("button");
+          if (!button) return;
+
+          this.selectedTag = button.dataset.tag;
+          const filters = this.querySelectorAll("button");
+
+          filters.forEach((f) => {
+            f.classList.remove("bg-(--primary)", "text-white", "hover:bg-(--primary)");
+            f.classList.add("bg-(--btn-regular-bg)", "text-(--btn-content)", "hover:bg-(--btn-regular-bg-hover)");
+            if (f === button) {
+              f.classList.remove("bg-(--btn-regular-bg)", "text-(--btn-content)", "hover:bg-(--btn-regular-bg-hover)");
+              f.classList.add("bg-(--primary)", "text-white", "hover:bg-(--primary)");
+            }
+          });
+
+          this.applyFilters();
+        }
+
+        applyFilters() {
+          const container = this.closest(".card-base");
+          if (!container) return;
+
+          const input = this.querySelector("[data-search]");
+          const query = (input?.value || "").toLowerCase().trim();
+          const cards = container.querySelectorAll(".video-card");
+
+          let hasVisible = false;
+          cards.forEach((card) => {
+            const tags = (card.dataset.tags || "").split(",");
+            const title = (card.querySelector("h3")?.textContent || "").toLowerCase();
+            const desc = (card.querySelector("p")?.textContent || "").toLowerCase();
+
+            const tagMatch = this.selectedTag === "all" || (this.selectedTag && tags.includes(this.selectedTag));
+            const searchMatch =
+              !query ||
+              title.includes(query) ||
+              desc.includes(query) ||
+              tags.some((t) => t.toLowerCase().includes(query));
+
+            if (tagMatch && searchMatch) {
+              card.style.display = "";
+              hasVisible = true;
+            } else {
+              card.style.display = "none";
+            }
+          });
+
+          const emptyEl = container.querySelector(".videos-empty");
+          if (emptyEl) {
+            emptyEl.classList.toggle("hidden", hasVisible);
+            emptyEl.classList.toggle("flex", !hasVisible);
+          }
+        }
+      }
+      customElements.define("video-filter", VideoFilter);
+    }
+  </script>
+</MainGridLayout>

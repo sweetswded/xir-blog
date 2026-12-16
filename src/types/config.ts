@@ -86,6 +86,7 @@ export type SiteConfig = {
 		guestbook: boolean; // 留言板页面开关
 		bangumi: boolean;
 		gallery: boolean; // 相册页面开关
+		videos?: boolean; // 视频页面开关
 	};
 
 	// 分类导航栏开关
@@ -819,4 +820,27 @@ export type GalleryAlbum = {
 export type GalleryConfig = {
 	albums: GalleryAlbum[];
 	columnWidth?: number; // 瀑布流最小列宽(px)，默认 240，浏览器根据容器宽度自动计算列数
+};
+
+// 视频来源类型
+export type VideoSourceType = "mp4" | "bilibili" | "youtube" | "iframe";
+
+// 视频条目配置
+export type VideoItem = {
+	id: string; // 唯一标识符
+	title: string; // 视频标题
+	description?: string; // 视频描述
+	date?: string; // 发布/拍摄日期，格式 YYYY-MM-DD
+	tags?: string[]; // 标签（用于筛选）
+	type: VideoSourceType; // 视频来源类型
+	src: string; // B站填BV号或链接；YouTube填ID或链接；mp4填/videos/xxx.mp4或外链直链；iframe填嵌入地址
+	poster?: string; // 可选封面图（mp4 适用）
+	page?: number; // 可选 B 站分 P（默认 1）
+};
+
+// 视频页面配置
+export type VideoConfig = {
+	title?: string; // 页面标题，默认 "视频"
+	description?: string; // 页面副标题/描述
+	videos: VideoItem[]; // 视频列表
 };
