@@ -61,6 +61,9 @@ export function resolveTheme(theme: LIGHT_DARK_MODE): LIGHT_DARK_MODE {
 }
 
 export function getHue(): number {
+	if (siteConfig.themeColor.fixed) {
+		return getDefaultHue();
+	}
 	// 先检查全局对象
 	if (typeof window === "undefined" || !window.localStorage) {
 		return getDefaultHue();

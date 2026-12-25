@@ -245,6 +245,7 @@ const siteLang = lang.replace("_", "-");
         BANNER_HEIGHT_EXTEND,
         PAGE_WIDTH,
         configHue,
+        isThemeColorFixed: siteConfig.themeColor.fixed ?? false,
         defaultMode: siteConfig.themeColor.defaultMode ?? "light",
         defaultWallpaperMode: backgroundWallpaper.mode,
         isWallpaperSwitchable:
@@ -294,9 +295,12 @@ const siteLang = lang.replace("_", "-");
         isDark ? darkTheme : lightTheme
       );
 
-      // Load the hue from local storage
-      const hue = localStorage.getItem("hue") || configHue;
-      document.documentElement.style.setProperty("--hue", hue);
+      // Load the hue (when fixed is enabled, always enforce configHue over stale localStorage)
+      if (isThemeColorFixed) {
+        localStorage.removeItem("hue");
+      }
+      const hue = isThemeColorFixed ? configHue : (localStorage.getItem("hue") || configHue);
+      document.documentElement.style.setProperty("--hue", String(hue));
 
       // 设置卡片透明度（全屏透明模式下使用），优先使用用户自定义值
       const storedCardOpacity = localStorage.getItem("overlayCardOpacity");
