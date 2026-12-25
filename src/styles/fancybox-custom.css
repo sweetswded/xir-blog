@@ -1,121 +1,108 @@
-/* Fancybox 自定义样式 */
+/* Fancybox v6 自定义样式 (Reference: Airbnb 1312027121, Grok 1211154797, Zomato 1934107458) */
 .fancybox__container {
-  --fancybox-bg: rgba(0, 0, 0, 0.9);
-  --fancybox-thumbs-width: 64px;
-  --fancybox-thumbs-ratio: 1;
-  --fancybox-thumbs-border-radius: 4px;
+  --fancybox-backdrop-bg: rgba(12, 16, 20, 0.82);
+  --f-toolbar-padding: 12px 16px;
+  --f-toolbar-gap: 6px;
+  --f-toolbar-bg: linear-gradient(to bottom, rgba(0, 0, 0, 0.56), transparent);
+  --f-toolbar-backdrop-filter: blur(8px);
+  --f-button-width: 42px;
+  --f-button-height: 42px;
+  --f-button-border-radius: 9999px;
+  --f-button-bg: rgba(24, 28, 34, 0.58);
+  --f-button-hover-bg: rgba(24, 28, 34, 0.84);
+  --f-button-active-bg: color-mix(in oklch, var(--primary) 35%, rgba(24, 28, 34, 0.9));
+  --f-button-border: 1px solid rgba(255, 255, 255, 0.14);
+  --f-button-backdrop-filter: blur(10px);
+  --f-button-transition: background-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+  --f-arrow-width: 46px;
+  --f-arrow-height: 46px;
+  --f-arrow-bg: rgba(24, 28, 34, 0.58);
+  --f-arrow-hover-bg: rgba(24, 28, 34, 0.86);
+  --f-arrow-pos: 20px;
+  --f-thumbs-padding-y: 10px;
+  --f-thumbs-padding-x: 12px;
+  --f-thumb-width: 72px;
+  --f-thumb-height: 56px;
+  --f-thumb-clip-width: 42px;
+  --f-thumb-border-radius: 8px;
+  --f-thumb-opacity: 0.72;
+  --f-thumb-hover-opacity: 1;
+  --f-thumb-selected-opacity: 1;
+  --f-thumb-selected-shadow:
+    inset 0 0 0 2px #fff,
+    0 0 0 2px color-mix(in oklch, var(--primary) 75%, transparent);
+  --f-progressbar-color: var(--primary);
 }
 
-.fancybox__toolbar {
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent);
-  padding: 8px;
-  backdrop-filter: blur(4px);
+.fancybox__backdrop {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
-.fancybox__caption {
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
-  color: white;
-  font-size: 1rem;
-  padding: 1rem;
-  text-align: center;
-  backdrop-filter: blur(4px);
-  border-radius: 8px;
-  margin: 0 1rem 1rem 1rem;
+.fancybox__container .f-button:hover:not([aria-disabled]) {
+  border-color: color-mix(in oklch, var(--primary) 55%, rgba(255, 255, 255, 0.35));
+  transform: scale(1.06);
 }
 
-.fancybox__nav {
-  --carousel-button-svg-width: 24px;
-  --carousel-button-svg-height: 24px;
+.fancybox__container .f-button:active:not([aria-disabled]) {
+  transform: scale(0.94);
 }
 
-.fancybox__thumbs {
-  background: rgba(0, 0, 0, 0.7);
-  padding: 2px;
-  border-radius: 8px;
-  backdrop-filter: blur(4px);
+.fancybox__container .f-button.is-arrow:hover:not([aria-disabled]) {
+  transform: translateY(-50%) scale(1.06);
 }
 
-.fancybox__thumb {
-  border-radius: 4px;
-  overflow: hidden;
-  border: 2px solid transparent;
-  transition: all 0.2s ease;
+.fancybox__container .f-button.is-arrow:active:not([aria-disabled]) {
+  transform: translateY(-50%) scale(0.94);
 }
 
-.fancybox__thumb.is-loading {
-  background: rgba(255, 255, 255, 0.1);
+.fancybox__container .f-counter {
+  background: rgba(24, 28, 34, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+  padding: 0 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.875rem;
 }
 
-.fancybox__thumb:hover {
-  border-color: rgba(255, 255, 255, 0.5);
-  transform: scale(1.05);
+.fancybox__container .f-thumbs {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.52), transparent);
 }
 
-.fancybox__thumb.is-active {
-  border-color: #fff;
+.fancybox__container .f-thumbs__slide.is-selected button {
+  box-shadow: var(--f-thumb-selected-shadow);
 }
 
-/* 按钮样式 */
-.fancybox__button {
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 50%;
-  width: 44px;
-  height: 44px;
-  transition: all 0.2s ease;
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.fancybox__button:hover {
-  background: rgba(0, 0, 0, 0.7);
-  transform: scale(1.1);
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-.fancybox__button svg {
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
-}
-
-.fancybox__infobar {
-  color: white;
-  font-size: 0.9rem;
-  padding: 0 8px;
-}
-
-/* 响应式设计 */
 @media (max-width: 768px) {
-  .fancybox__toolbar {
-    padding: 4px;
-  }
-  
-  .fancybox__button {
-    width: 36px;
-    height: 36px;
-  }
-  
-  .fancybox__caption {
-    font-size: 0.9rem;
-    padding: 0.5rem;
-    margin: 0 0.5rem 0.5rem 0.5rem;
-  }
-  
-  .fancybox__thumbs {
-    --fancybox-thumbs-width: 48px;
+  .fancybox__container {
+    --f-toolbar-padding: 8px 10px;
+    --f-button-width: 36px;
+    --f-button-height: 36px;
+    --f-arrow-width: 38px;
+    --f-arrow-height: 38px;
+    --f-arrow-pos: 10px;
+    --f-thumb-width: 58px;
+    --f-thumb-height: 46px;
+    --f-thumb-clip-width: 34px;
   }
 }
 
-@media (max-width: 480px) {
-  .fancybox__button {
-    width: 32px;
-    height: 32px;
+@media (prefers-reduced-motion: reduce) {
+  .fancybox__container {
+    --f-button-transition: none;
+    --f-thumb-transition: none;
+    --f-interface-enter-duration: 0.01ms;
+    --f-interface-exit-duration: 0.01ms;
   }
-  
-  .fancybox__caption {
-    font-size: 0.8rem;
-    padding: 0.4rem;
+
+  .fancybox__container .f-button:hover:not([aria-disabled]),
+  .fancybox__container .f-button:active:not([aria-disabled]) {
+    transform: none;
   }
-  
-  .fancybox__thumbs {
-    --fancybox-thumbs-width: 40px;
+
+  .fancybox__container .f-button.is-arrow:hover:not([aria-disabled]),
+  .fancybox__container .f-button.is-arrow:active:not([aria-disabled]) {
+    transform: translateY(-50%);
   }
 }
