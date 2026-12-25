@@ -9,7 +9,9 @@ interface Props {
 	isActive?: boolean;
 	isLast?: boolean;
 	class?: string;
+	style?: string;
 	onclick?: string;
+	"data-nav-child-url"?: string;
 }
 
 const {
@@ -18,7 +20,9 @@ const {
 	isActive = false,
 	isLast = false,
 	class: className,
+	style,
 	onclick,
+	"data-nav-child-url": dataNavChildUrl,
 } = Astro.props;
 
 const baseClasses =
@@ -35,7 +39,9 @@ const Tag = href ? "a" : "button";
 	href={href}
 	target={target}
 	class={allClasses}
+	style={style}
 	onclick={onclick}
+	data-nav-child-url={dataNavChildUrl}
 >
 	<slot />
 </Tag>

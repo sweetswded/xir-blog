@@ -8,6 +8,11 @@ declare global {
 	interface Window {
 		// biome-ignore lint/suspicious/noExplicitAny: External library
 		swup: any;
+		setMobileNavMenuOpen?: (
+			open: boolean,
+			options?: { restoreFocus?: boolean },
+		) => void;
+		closeAllNavDropdowns?: (forceClose?: boolean) => void;
 		spineModelInitialized?: boolean;
 		floatingTOCListenersInitialized?: boolean;
 		// biome-ignore lint/suspicious/noExplicitAny: External library
