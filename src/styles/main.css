@@ -191,6 +191,8 @@ html {
     /* 导航栏相关浮动面板的过渡禁用 */
     .is-theme-transitioning .dropdown-content,
     .is-theme-transitioning .float-panel,
+    .is-theme-transitioning #navbar-active-pill,
+    .is-theme-transitioning #nav-menu-backdrop,
     .is-theme-transitioning #display-setting,
     .is-theme-transitioning #nav-menu-panel,
     .is-theme-transitioning #translate-panel,
@@ -355,73 +357,7 @@ html {
         @apply text-black/25 dark:text-white/25
     }
 
-    /* 下拉菜单样式 */
-    .dropdown-container {
-        @apply relative;
-    }
-
-    .dropdown-menu {
-        @apply absolute top-full left-0 pt-2 opacity-0 invisible pointer-events-none transition-all duration-200 ease-out transform translate-y-[-8px] z-50;
-    }
-
-    .dropdown-container:hover .dropdown-menu,
-    .dropdown-container:focus-within .dropdown-menu {
-        @apply opacity-100 visible pointer-events-auto translate-y-0;
-    }
-
-    .dropdown-container:hover .dropdown-arrow,
-    .dropdown-container:focus-within .dropdown-arrow {
-        @apply rotate-180;
-    }
-
-    .dropdown-content {
-        @apply bg-(--card-bg) rounded-(--radius-large) shadow-xl border border-black/5 dark:border-white/10 py-2 min-w-48;
-    }
-
-    .dropdown-item {
-        @apply flex items-center justify-between px-4 py-2.5 text-black/75 dark:text-white/75 hover:text-(--primary) hover:bg-(--btn-plain-bg-hover) transition-colors duration-150 font-medium;
-    }
-
-    .dropdown-item:first-child {
-        @apply rounded-t-[calc(var(--radius-large)-0.5rem)];
-    }
-
-    .dropdown-item:last-child {
-        @apply rounded-b-[calc(var(--radius-large)-0.5rem)];
-    }
-
-    /* 移动端菜单样式 */
-    .mobile-submenu {
-        @apply max-h-0 overflow-hidden transition-all duration-300 ease-in-out;
-    }
-    
-    .mobile-dropdown[data-expanded="true"] .mobile-submenu {
-        @apply max-h-96;
-    }
-    
-    .mobile-dropdown[data-expanded="true"] .mobile-dropdown-arrow {
-        @apply rotate-180;
-    }
-
-    /* 响应式隐藏 */
-    @media (max-width: 768px) {
-        .dropdown-container {
-            @apply hidden;
-        }
-    }
-
-    /* 无障碍支持 */
-    .dropdown-container:focus-within .dropdown-menu {
-        @apply opacity-100 visible pointer-events-auto translate-y-0;
-    }
-
-    .dropdown-item:focus {
-        @apply outline-hidden;
-    }
-
-    .mobile-dropdown button:focus {
-        @apply outline-hidden;
-    }
+    /* 下拉菜单与移动端菜单样式已统一收口至 src/styles/navbar.css */
 
     .meta-icon {
         @apply w-8 h-8 transition-colors duration-150 rounded-md flex items-center justify-center bg-(--btn-regular-bg)
