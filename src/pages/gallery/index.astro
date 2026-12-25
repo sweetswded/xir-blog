@@ -66,17 +66,24 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
             />
           </div>
           {allTags.length > 0 && (
-            <div class="flex flex-wrap gap-2">
+            <div class="filter-pill-bar relative flex flex-wrap gap-2" data-pill-bar>
+              <span class="filter-active-pill" data-active-pill aria-hidden="true"></span>
               <button
+                type="button"
                 data-tag="all"
-                class="btn-regular px-3 py-1.5 rounded-lg bg-(--primary) text-white hover:bg-(--primary) transition-colors duration-200 text-sm font-medium"
+                data-active="true"
+                aria-pressed="true"
+                class="filter-pill-btn relative z-10 px-3.5 py-1.5 rounded-lg text-sm font-medium"
               >
                 {i18n(I18nKey.all)}
               </button>
               {allTags.map((tag) => (
                 <button
+                  type="button"
                   data-tag={tag}
-                  class="btn-regular px-3 py-1.5 rounded-lg bg-(--btn-regular-bg) text-(--btn-content) hover:bg-(--btn-regular-bg-hover) transition-colors duration-200 text-sm font-medium"
+                  data-active="false"
+                  aria-pressed="false"
+                  class="filter-pill-btn relative z-10 px-3.5 py-1.5 rounded-lg text-sm font-medium"
                 >
                   {tag}
                 </button>
@@ -119,49 +126,138 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
     </div>
   </div>
 
+  <style>
+    .filter-pill-bar {
+      position: relative;
+    }
+
+    .filter-active-pill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 0.5rem;
+      background-color: var(--primary);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+    }
+
+    .filter-active-pill[data-ready="true"]:not([data-instant="true"]) {
+      transition:
+        transform 280ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        width 280ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        height 280ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        opacity 160ms ease;
+    }
+
+    .filter-active-pill[data-visible="true"] {
+      opacity: 1;
+    }
+
+    .filter-pill-btn {
+      background-color: var(--btn-regular-bg);
+      color: var(--btn-content);
+      transition: color 180ms ease, background-color 180ms ease, transform 140ms ease;
+    }
+
+    .filter-pill-btn:hover {
+      background-color: var(--btn-regular-bg-hover);
+    }
+
+    .filter-pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .filter-pill-btn[data-active="true"] {
+      background-color: transparent;
+      color: #fff;
+    }
+
+    @keyframes media-card-reveal {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    :global(.album-card.filter-reveal) {
+      animation: media-card-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .filter-active-pill,
+      .filter-pill-btn {
+        transition-duration: 0.01ms !important;
+      }
+      :global(.album-card.filter-reveal) {
+        animation: none;
+      }
+    }
+  </style>
+
   <script slot="head" is:inline>
     if (!customElements.get("gallery-filter")) {
       class GalleryFilter extends HTMLElement {
         selectedTag = "all";
-
-        constructor() {
-          super();
-        }
+        resizeObserver = null;
 
         connectedCallback() {
+          this.handleClick = this.handleClick.bind(this);
           this.addEventListener("click", this.handleClick);
           const input = this.querySelector("[data-search]");
           if (input) {
             input.addEventListener("input", () => this.applyFilters());
           }
+          const bar = this.querySelector("[data-pill-bar]");
+          if (bar && typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(() => this.positionPill(true));
+            this.resizeObserver.observe(bar);
+          }
+          requestAnimationFrame(() => this.positionPill(true));
         }
 
         disconnectedCallback() {
           this.removeEventListener("click", this.handleClick);
+          this.resizeObserver?.disconnect();
+        }
+
+        positionPill(instant = false) {
+          const pill = this.querySelector("[data-active-pill]");
+          const activeBtn = this.querySelector('button[data-active="true"]');
+          if (!pill || !activeBtn) return;
+
+          if (instant) pill.setAttribute("data-instant", "true");
+          pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+          pill.style.width = `${activeBtn.offsetWidth}px`;
+          pill.style.height = `${activeBtn.offsetHeight}px`;
+          pill.setAttribute("data-visible", "true");
+
+          if (instant) {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                pill.setAttribute("data-ready", "true");
+                pill.removeAttribute("data-instant");
+              });
+            });
+          }
         }
 
         handleClick(e) {
-          const target = e.target;
-          const button = target.closest("button");
+          const button = e.target.closest("button[data-tag]");
           if (!button) return;
 
-          this.selectedTag = button.dataset.tag;
-          const filters = this.querySelectorAll("button");
-
-          filters.forEach((f) => {
-            f.classList.remove("bg-(--primary)", "text-white");
-            f.classList.remove("hover:bg-(--primary)");
-            f.classList.add("bg-(--btn-regular-bg)", "text-(--btn-content)");
-            f.classList.add("hover:bg-(--btn-regular-bg-hover)");
-
-            if (f === button) {
-              f.classList.remove("bg-(--btn-regular-bg)", "text-(--btn-content)");
-              f.classList.remove("hover:bg-(--btn-regular-bg-hover)");
-              f.classList.add("bg-(--primary)", "text-white");
-              f.classList.add("hover:bg-(--primary)");
-            }
+          this.selectedTag = button.dataset.tag || "all";
+          this.querySelectorAll("button[data-tag]").forEach((f) => {
+            const active = f === button;
+            f.setAttribute("data-active", String(active));
+            f.setAttribute("aria-pressed", String(active));
           });
 
+          this.positionPill(false);
           this.applyFilters();
         }
 
@@ -173,18 +269,15 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
           const query = (input?.value || "").toLowerCase().trim();
           const cards = container.querySelectorAll(".album-card");
 
-          let hasVisible = false;
-
+          let visibleIdx = 0;
           cards.forEach((card) => {
-            const cardEl = card;
-            const tags = (cardEl.dataset.tags || "").split(",");
-            const name = (cardEl.querySelector("h3")?.textContent || "").toLowerCase();
-            const desc = (cardEl.querySelector("p")?.textContent || "").toLowerCase();
-            const location = (cardEl.querySelector(".inline-flex")?.textContent || "").toLowerCase();
+            const tags = (card.dataset.tags || "").split(",").filter(Boolean);
+            const name = (card.querySelector("h3")?.textContent || "").toLowerCase();
+            const desc = (card.querySelector("p")?.textContent || "").toLowerCase();
+            const location = (card.querySelector(".inline-flex")?.textContent || "").toLowerCase();
 
             const tagMatch =
-              this.selectedTag === "all" ||
-              (this.selectedTag && tags.includes(this.selectedTag));
+              this.selectedTag === "all" || tags.includes(this.selectedTag);
             const searchMatch =
               !query ||
               name.includes(query) ||
@@ -193,19 +286,25 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
               tags.some((t) => t.toLowerCase().includes(query));
 
             if (tagMatch && searchMatch) {
-              cardEl.style.display = "";
-              cardEl.classList.add("animate-fade-in-up");
-              hasVisible = true;
+              const wasHidden = card.style.display === "none";
+              card.style.display = "";
+              if (wasHidden) {
+                card.classList.remove("filter-reveal");
+                void card.offsetWidth;
+                card.style.animationDelay = `${Math.min(visibleIdx * 24, 120)}ms`;
+                card.classList.add("filter-reveal");
+              }
+              visibleIdx += 1;
             } else {
-              cardEl.style.display = "none";
-              cardEl.classList.remove("animate-fade-in-up");
+              card.style.display = "none";
+              card.classList.remove("filter-reveal");
             }
           });
 
           const emptyEl = container.querySelector(".albums-empty");
           if (emptyEl) {
-            emptyEl.classList.toggle("hidden", hasVisible);
-            emptyEl.classList.toggle("flex", !hasVisible);
+            emptyEl.classList.toggle("hidden", visibleIdx > 0);
+            emptyEl.classList.toggle("flex", visibleIdx === 0);
           }
         }
       }

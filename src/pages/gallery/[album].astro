@@ -131,6 +131,48 @@ const coverLqipProps = cover
   <!-- 瀑布流照片网格 -->
   <div class="w-full rounded-(--radius-large) overflow-hidden relative mt-4">
     <div class="card-base z-10 px-6 py-6 relative w-full">
+      {photos.length > 0 && (
+        <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <div class="text-sm text-neutral-500 dark:text-neutral-400">
+            共 {photos.length} {i18n(I18nKey.galleryPhotos)}
+          </div>
+          <gallery-density-control
+            data-base-width={String(columnWidth)}
+            class="density-control inline-flex items-center relative p-1 rounded-xl bg-(--btn-regular-bg)"
+            role="group"
+            aria-label="照片墙密度切换"
+          >
+            <span class="density-active-pill" data-density-pill aria-hidden="true"></span>
+            <button
+              type="button"
+              data-density="compact"
+              data-active="false"
+              aria-pressed="false"
+              class="density-btn relative z-10 px-3 py-1 rounded-lg text-xs font-medium"
+            >
+              紧凑
+            </button>
+            <button
+              type="button"
+              data-density="standard"
+              data-active="true"
+              aria-pressed="true"
+              class="density-btn relative z-10 px-3 py-1 rounded-lg text-xs font-medium"
+            >
+              标准
+            </button>
+            <button
+              type="button"
+              data-density="large"
+              data-active="false"
+              aria-pressed="false"
+              class="density-btn relative z-10 px-3 py-1 rounded-lg text-xs font-medium"
+            >
+              大图
+            </button>
+          </gallery-density-control>
+        </div>
+      )}
       {photos.length > 0 ? (
         albumMeta.password ? (
           <EncryptedContent password={albumMeta.password} slug={albumMeta.id} hint={albumMeta.passwordHint}>
@@ -169,5 +211,167 @@ const coverLqipProps = cover
         column-count: auto !important;
       }
     }
+
+    @media (max-width: 639px) {
+      .gallery-masonry[data-density="compact"] {
+        column-count: 3 !important;
+      }
+      .gallery-masonry[data-density="standard"] {
+        column-count: 2 !important;
+      }
+      .gallery-masonry[data-density="large"] {
+        column-count: 1 !important;
+      }
+    }
+
+    .density-active-pill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 0.5rem;
+      background-color: var(--primary);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+    }
+
+    .density-active-pill[data-ready="true"]:not([data-instant="true"]) {
+      transition:
+        transform 260ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        width 260ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        height 260ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        opacity 150ms ease;
+    }
+
+    .density-active-pill[data-visible="true"] {
+      opacity: 1;
+    }
+
+    .density-btn {
+      color: var(--btn-content);
+      transition: color 180ms ease;
+    }
+
+    .density-btn[data-active="true"] {
+      color: #fff;
+    }
+
+    @keyframes gallery-density-settle {
+      from {
+        opacity: 0.72;
+        transform: scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .gallery-masonry.density-transitioning {
+      animation: gallery-density-settle 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .density-active-pill,
+      .density-btn {
+        transition-duration: 0.01ms !important;
+      }
+      .gallery-masonry.density-transitioning {
+        animation: none;
+      }
+    }
   </style>
+
+  <script slot="head" is:inline>
+    if (!customElements.get("gallery-density-control")) {
+      class GalleryDensityControl extends HTMLElement {
+        resizeObserver = null;
+
+        connectedCallback() {
+          this.handleClick = this.handleClick.bind(this);
+          this.addEventListener("click", this.handleClick);
+
+          const saved = localStorage.getItem("galleryDensity");
+          const initial =
+            saved === "compact" || saved === "standard" || saved === "large"
+              ? saved
+              : "standard";
+          this.applyDensity(initial, false);
+
+          if (typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(() => this.positionPill(true));
+            this.resizeObserver.observe(this);
+          }
+          requestAnimationFrame(() => this.positionPill(true));
+        }
+
+        disconnectedCallback() {
+          this.removeEventListener("click", this.handleClick);
+          this.resizeObserver?.disconnect();
+        }
+
+        positionPill(instant = false) {
+          const pill = this.querySelector("[data-density-pill]");
+          const activeBtn = this.querySelector('button[data-active="true"]');
+          if (!pill || !activeBtn) return;
+
+          if (instant) pill.setAttribute("data-instant", "true");
+          pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+          pill.style.width = `${activeBtn.offsetWidth}px`;
+          pill.style.height = `${activeBtn.offsetHeight}px`;
+          pill.setAttribute("data-visible", "true");
+
+          if (instant) {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                pill.setAttribute("data-ready", "true");
+                pill.removeAttribute("data-instant");
+              });
+            });
+          }
+        }
+
+        applyDensity(preset, animate) {
+          const base = Number.parseInt(this.dataset.baseWidth || "240", 10) || 240;
+          const colWidth =
+            preset === "compact"
+              ? Math.min(180, base)
+              : preset === "large"
+                ? Math.max(340, Math.round(base * 1.4))
+                : base;
+
+          this.querySelectorAll("button[data-density]").forEach((btn) => {
+            const active = btn.dataset.density === preset;
+            btn.setAttribute("data-active", String(active));
+            btn.setAttribute("aria-pressed", String(active));
+          });
+
+          const container = this.closest(".card-base");
+          const masonry = container?.querySelector(".gallery-masonry");
+          if (masonry) {
+            masonry.setAttribute("data-density", preset);
+            masonry.style.setProperty("--col-width", `${colWidth}px`);
+            if (animate) {
+              masonry.classList.remove("density-transitioning");
+              void masonry.offsetWidth;
+              masonry.classList.add("density-transitioning");
+            }
+          }
+
+          this.positionPill(!animate);
+        }
+
+        handleClick(e) {
+          const btn = e.target.closest("button[data-density]");
+          if (!btn) return;
+          const preset = btn.dataset.density;
+          if (!preset || btn.getAttribute("data-active") === "true") return;
+
+          localStorage.setItem("galleryDensity", preset);
+          this.applyDensity(preset, true);
+        }
+      }
+      customElements.define("gallery-density-control", GalleryDensityControl);
+    }
+  </script>
 </MainGridLayout>
