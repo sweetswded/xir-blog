@@ -66,6 +66,18 @@ let links: NavBarLink[] = navBarConfig.links.map(
 	},
 );
 
+const navMatchItems = links.map((link) => ({
+	url: link.url,
+	external: link.external,
+	children: link.children
+		?.map((child) => (typeof child === "number" ? LinkPresets[child] : child))
+		.filter((child): child is NavBarLink => Boolean(child))
+		.map((child) => ({
+			url: child.url,
+			external: child.external,
+		})),
+}));
+
 // 处理导航栏 Logo 图片
 const logoValue = siteConfig.navbar.logo?.value || "";
 const isLocalSrcLogo =
@@ -89,10 +101,18 @@ if (isLocalSrcLogo) {
 	}
 }
 ---
-<div id="navbar" class="z-50" style={`--navbar-glass-blur: ${navbarBlur}px;`} data-transparent-mode={navbarTransparentMode} data-enable-blur={String(navbarEnableBlur)} data-is-home={isHomePageCheck} data-full-width={navbarWidthFull}>
+<div id="navbar" class="z-50 relative" style={`--navbar-glass-blur: ${navbarBlur}px;`} data-transparent-mode={navbarTransparentMode} data-enable-blur={String(navbarEnableBlur)} data-is-home={isHomePageCheck} data-full-width={navbarWidthFull}>
+    <button
+        id="nav-menu-backdrop"
+        type="button"
+        tabindex="-1"
+        aria-hidden="true"
+        data-open="false"
+        class="lg:hidden"
+    ></button>
     <div class:list={[
         className,
-        "overflow-visible! h-18 px-4"
+        "relative z-50 overflow-visible! h-18 px-4"
     ]}>
         <div class="mx-auto h-full w-full max-w-(--page-width) grid grid-cols-[auto_minmax(0,1fr)_auto] items-center">
             <a href={url('/')} class="btn-plain scale-animation rounded-lg h-13 px-5 font-bold active:scale-95">
@@ -123,14 +143,20 @@ if (isLocalSrcLogo) {
                     {navbarTitle}
                 </div>
             </a>
-            <div class:list={[
-                "hidden lg:flex items-center space-x-1 col-start-2",
-                isNavbarMenuCentered
-                    ? "justify-center"
-                    : "justify-start pl-2"
-            ]}>
-                {links.map((l) => {
-                    return <DropdownMenu link={l} />;
+            <div
+                id="navbar-desktop-nav"
+                data-nav-items={JSON.stringify(navMatchItems)}
+                data-base-url={import.meta.env.BASE_URL}
+                class:list={[
+                    "hidden lg:flex items-center space-x-1 col-start-2 relative",
+                    isNavbarMenuCentered
+                        ? "justify-center"
+                        : "justify-start pl-2"
+                ]}
+            >
+                <span id="navbar-active-pill" aria-hidden="true"></span>
+                {links.map((l, index) => {
+                    return <DropdownMenu link={l} index={index} />;
                 })}
             </div>
             <div class="flex col-start-3 justify-self-end">
@@ -150,8 +176,21 @@ if (isLocalSrcLogo) {
                 )}
                 {/* @ts-ignore */}
                 <LightDarkSwitch client:load></LightDarkSwitch>
-                <button aria-label="Menu" name="Nav Menu" class="btn-plain scale-animation rounded-lg w-11 h-11 active:scale-90 lg:hidden!" id="nav-menu-switch">
-                    <Icon name="material-symbols:menu-rounded" is:inline class="text-[1.25rem]"></Icon>
+                <button
+                    type="button"
+                    aria-label="Menu"
+                    aria-expanded="false"
+                    aria-controls="nav-menu-panel"
+                    data-open="false"
+                    name="Nav Menu"
+                    class="btn-plain scale-animation rounded-lg w-11 h-11 active:scale-90 lg:hidden!"
+                    id="nav-menu-switch"
+                >
+                    <span class="hamburger-icon" aria-hidden="true">
+                        <span class="hamburger-line hamburger-line-top"></span>
+                        <span class="hamburger-line hamburger-line-mid"></span>
+                        <span class="hamburger-line hamburger-line-bot"></span>
+                    </span>
                 </button>
             </div>
         </div>
@@ -166,64 +205,349 @@ if (isLocalSrcLogo) {
 </div>
 
 <script>
-function loadButtonScript() {
-    let settingBtn = document.getElementById("display-settings-switch");
-    if (settingBtn) {
-        settingBtn.onclick = function () {
-            let settingPanel = document.getElementById("display-setting");
-            if (settingPanel) {
-                settingPanel.classList.toggle("float-panel-closed");
-            }
-        };
-    }
+import {
+	type NavMatchItem,
+	normalizeNavPath,
+	resolveActiveNavState,
+} from "@/utils/navbar-active";
 
-    let menuBtn = document.getElementById("nav-menu-switch");
-    if (menuBtn) {
-        menuBtn.onclick = function () {
-            let menuPanel = document.getElementById("nav-menu-panel");
-            if (menuPanel) {
-                menuPanel.classList.toggle("float-panel-closed");
-            }
-        };
-    }
+function initNavbarInteractions() {
+	const desktopNav = document.getElementById("navbar-desktop-nav");
+	const activePill = document.getElementById("navbar-active-pill");
+	const menuBtn = document.getElementById("nav-menu-switch");
+	const menuPanel = document.getElementById("nav-menu-panel");
+	const menuBackdrop = document.getElementById("nav-menu-backdrop");
 
-    let musicBtn = document.getElementById("music-player-switch");
-    if (musicBtn) {
-        musicBtn.onclick = function () {
-            let musicPanel = document.getElementById("music-nav-panel");
-            if (musicPanel) {
-                musicPanel.classList.toggle("float-panel-closed");
-            }
-        };
-    }
+	let navItems: NavMatchItem[] = [];
+	const baseUrl = desktopNav?.getAttribute("data-base-url") || "/";
+	if (desktopNav) {
+		try {
+			navItems = JSON.parse(
+				desktopNav.getAttribute("data-nav-items") || "[]",
+			) as NavMatchItem[];
+		} catch {
+			navItems = [];
+		}
+	}
 
-    let themeSwitchBtn = document.getElementById("scheme-switch");
-    if (themeSwitchBtn) {
-        themeSwitchBtn.onclick = function () {
-            let themePanel = document.getElementById("theme-mode-panel");
-            if (themePanel) {
-                themePanel.classList.toggle("float-panel-closed");
-            }
-        };
-    }
+	let currentNavPath = window.location.pathname;
+	let pillInitialized = false;
 
-    document.addEventListener("click", function(event) {
-        const panels = ["display-setting", "nav-menu-panel", "music-nav-panel", "theme-mode-panel"];
-        const buttons = ["display-settings-switch", "nav-menu-switch", "music-player-switch", "scheme-switch"];
+	function closeOtherNavbarPanels() {
+		const otherPanels = [
+			"display-setting",
+			"music-nav-panel",
+			"theme-mode-panel",
+			"search-panel",
+		];
+		otherPanels.forEach((id) => {
+			document.getElementById(id)?.classList.add("float-panel-closed");
+		});
+	}
 
-        panels.forEach((id, index) => {
-            const panel = document.getElementById(id);
-            const button = document.getElementById(buttons[index]);
-            if (panel && button && !panel.classList.contains("float-panel-closed")) {
-                if (event.target instanceof Node && !panel.contains(event.target) && !button.contains(event.target)) {
-                    panel.classList.add("float-panel-closed");
-                }
-            }
-        });
-    });
+	function setMobileMenuOpen(
+		open: boolean,
+		options?: { restoreFocus?: boolean },
+	) {
+		if (!menuPanel || !menuBtn) return;
+
+		if (open) {
+			closeOtherNavbarPanels();
+			menuPanel.classList.remove("float-panel-closed");
+		} else {
+			menuPanel.classList.add("float-panel-closed");
+		}
+
+		const openStr = String(open);
+		menuBtn.setAttribute("data-open", openStr);
+		menuBtn.setAttribute("aria-expanded", openStr);
+		menuBackdrop?.setAttribute("data-open", openStr);
+
+		if (!open && options?.restoreFocus) {
+			menuBtn.focus();
+		}
+	}
+
+	window.setMobileNavMenuOpen = setMobileMenuOpen;
+
+	function isMobileMenuOpen(): boolean {
+		return Boolean(menuPanel && !menuPanel.classList.contains("float-panel-closed"));
+	}
+
+	function updateActiveNav(
+		targetPath: string,
+		options?: { instant?: boolean },
+	) {
+		currentNavPath = targetPath;
+		const { activeTopIndex, activeChildUrl } = resolveActiveNavState(
+			targetPath,
+			navItems,
+			baseUrl,
+		);
+
+		// Desktop item & child highlights
+		if (desktopNav) {
+			const topItems = desktopNav.querySelectorAll<HTMLElement>("[data-nav-item]");
+			let activeEl: HTMLElement | null = null;
+
+			topItems.forEach((itemEl) => {
+				const idx = Number.parseInt(
+					itemEl.getAttribute("data-nav-index") || "-1",
+					10,
+				);
+				const isActive = idx === activeTopIndex;
+				if (isActive) {
+					itemEl.setAttribute("data-nav-active", "true");
+					activeEl = itemEl;
+				} else {
+					itemEl.removeAttribute("data-nav-active");
+				}
+
+				const directLink = itemEl.querySelector<HTMLAnchorElement>(
+					":scope > a.nav-top-control",
+				);
+				if (directLink) {
+					if (isActive) {
+						directLink.setAttribute("aria-current", "page");
+					} else {
+						directLink.removeAttribute("aria-current");
+					}
+				}
+
+				const childLinks =
+					itemEl.querySelectorAll<HTMLElement>("[data-nav-child-url]");
+				childLinks.forEach((childEl) => {
+					const rawUrl = childEl.getAttribute("data-nav-child-url") || "";
+					const childMatch =
+						isActive &&
+						Boolean(activeChildUrl) &&
+						Boolean(rawUrl) &&
+						normalizeNavPath(rawUrl, baseUrl) === activeChildUrl;
+					if (childMatch) {
+						childEl.setAttribute("data-active", "true");
+						childEl.setAttribute("aria-current", "page");
+					} else {
+						childEl.removeAttribute("data-active");
+						childEl.removeAttribute("aria-current");
+					}
+				});
+			});
+
+			// Position sliding pill
+			if (activePill) {
+				const targetEl = activeEl as HTMLElement | null;
+				if (!targetEl || desktopNav.offsetWidth === 0 || targetEl.offsetWidth === 0) {
+					activePill.setAttribute("data-visible", "false");
+				} else {
+					const shouldInstant = Boolean(options?.instant || !pillInitialized);
+					if (shouldInstant) {
+						activePill.setAttribute("data-instant", "true");
+					}
+					activePill.style.transform = `translate3d(${targetEl.offsetLeft}px, ${targetEl.offsetTop}px, 0)`;
+					activePill.style.width = `${targetEl.offsetWidth}px`;
+					activePill.style.height = `${targetEl.offsetHeight}px`;
+					activePill.setAttribute("data-visible", "true");
+
+					if (shouldInstant) {
+						pillInitialized = true;
+						requestAnimationFrame(() => {
+							requestAnimationFrame(() => {
+								activePill.setAttribute("data-ready", "true");
+								activePill.removeAttribute("data-instant");
+							});
+						});
+					}
+				}
+			}
+		}
+
+		// Mobile menu item & child highlights
+		if (menuPanel) {
+			menuPanel
+				.querySelectorAll<HTMLElement>("[data-mobile-nav-index]")
+				.forEach((el) => {
+					const idx = Number.parseInt(
+						el.getAttribute("data-mobile-nav-index") || "-1",
+						10,
+					);
+					const isActive = idx === activeTopIndex;
+					const isDirectLink = el.tagName === "A";
+					if (isActive && (isDirectLink || !activeChildUrl)) {
+						el.setAttribute("data-active", "true");
+						if (isDirectLink) el.setAttribute("aria-current", "page");
+					} else {
+						el.removeAttribute("data-active");
+						if (isDirectLink) el.removeAttribute("aria-current");
+					}
+				});
+
+			menuPanel
+				.querySelectorAll<HTMLElement>("[data-mobile-nav-child-url]")
+				.forEach((el) => {
+					const rawUrl = el.getAttribute("data-mobile-nav-child-url") || "";
+					const isMatch =
+						Boolean(activeChildUrl) &&
+						Boolean(rawUrl) &&
+						normalizeNavPath(rawUrl, baseUrl) === activeChildUrl;
+					if (isMatch) {
+						el.setAttribute("data-active", "true");
+						el.setAttribute("aria-current", "page");
+					} else {
+						el.removeAttribute("data-active");
+						el.removeAttribute("aria-current");
+					}
+				});
+		}
+	}
+
+	// Button toggles
+	const settingBtn = document.getElementById("display-settings-switch");
+	if (settingBtn) {
+		settingBtn.onclick = () => {
+			setMobileMenuOpen(false);
+			document
+				.getElementById("display-setting")
+				?.classList.toggle("float-panel-closed");
+		};
+	}
+
+	if (menuBtn) {
+		menuBtn.onclick = () => {
+			setMobileMenuOpen(!isMobileMenuOpen());
+		};
+	}
+
+	menuBackdrop?.addEventListener("click", () => {
+		setMobileMenuOpen(false);
+	});
+
+	const musicBtn = document.getElementById("music-player-switch");
+	if (musicBtn) {
+		musicBtn.onclick = () => {
+			setMobileMenuOpen(false);
+			document
+				.getElementById("music-nav-panel")
+				?.classList.toggle("float-panel-closed");
+		};
+	}
+
+	const themeSwitchBtn = document.getElementById("scheme-switch");
+	if (themeSwitchBtn) {
+		themeSwitchBtn.onclick = () => {
+			setMobileMenuOpen(false);
+			document
+				.getElementById("theme-mode-panel")
+				?.classList.toggle("float-panel-closed");
+		};
+	}
+
+	const searchSwitchBtn = document.getElementById("search-switch");
+	searchSwitchBtn?.addEventListener("click", () => {
+		setMobileMenuOpen(false);
+	});
+
+	document.addEventListener("click", (event) => {
+		if (!(event.target instanceof Node)) return;
+
+		if (
+			isMobileMenuOpen() &&
+			menuPanel &&
+			menuBtn &&
+			!menuPanel.contains(event.target) &&
+			!menuBtn.contains(event.target)
+		) {
+			setMobileMenuOpen(false);
+		}
+
+		const panels = ["display-setting", "music-nav-panel", "theme-mode-panel"];
+		const buttons = [
+			"display-settings-switch",
+			"music-player-switch",
+			"scheme-switch",
+		];
+
+		panels.forEach((id, index) => {
+			const panel = document.getElementById(id);
+			const button = document.getElementById(buttons[index]);
+			if (panel && button && !panel.classList.contains("float-panel-closed")) {
+				if (!panel.contains(event.target as Node) && !button.contains(event.target as Node)) {
+					panel.classList.add("float-panel-closed");
+				}
+			}
+		});
+	});
+
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && isMobileMenuOpen()) {
+			setMobileMenuOpen(false, { restoreFocus: true });
+		}
+	});
+
+	const desktopMedia = window.matchMedia("(min-width: 1024px)");
+	const handleDesktopBreakpoint = (event: MediaQueryListEvent) => {
+		if (event.matches) {
+			setMobileMenuOpen(false);
+			requestAnimationFrame(() => {
+				updateActiveNav(currentNavPath, { instant: true });
+			});
+		}
+	};
+	if (typeof desktopMedia.addEventListener === "function") {
+		desktopMedia.addEventListener("change", handleDesktopBreakpoint);
+	}
+
+	if (desktopNav && typeof ResizeObserver !== "undefined") {
+		const resizeObserver = new ResizeObserver(() => {
+			updateActiveNav(currentNavPath, { instant: true });
+		});
+		resizeObserver.observe(desktopNav);
+	}
+
+	document.fonts?.ready.then(() => {
+		updateActiveNav(currentNavPath, { instant: true });
+	});
+
+	let swupBound = false;
+	function bindSwupNavbarHooks() {
+		if (swupBound || !window.swup?.hooks) return;
+		swupBound = true;
+
+		window.swup.hooks.on(
+			"visit:start",
+			(visit: { to?: { url?: string } } | undefined) => {
+				setMobileMenuOpen(false);
+				window.closeAllNavDropdowns?.(true);
+				if (typeof visit?.to?.url === "string") {
+					updateActiveNav(visit.to.url);
+				}
+			},
+		);
+
+		window.swup.hooks.on("content:replace", () => {
+			updateActiveNav(window.location.pathname);
+		});
+
+		window.swup.hooks.on("page:view", () => {
+			updateActiveNav(window.location.pathname);
+		});
+	}
+
+	if (window.swup?.hooks) {
+		bindSwupNavbarHooks();
+	} else {
+		document.addEventListener("swup:enable", bindSwupNavbarHooks, {
+			once: true,
+		});
+	}
+
+	window.addEventListener("popstate", () => {
+		updateActiveNav(window.location.pathname);
+	});
+
+	updateActiveNav(window.location.pathname, { instant: true });
 }
 
-loadButtonScript();
+initNavbarInteractions();
 
 // 为semifull模式添加滚动检测逻辑
 function initSemifullScrollDetection() {
