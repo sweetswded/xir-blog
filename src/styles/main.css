@@ -160,6 +160,7 @@ html {
     
     /* 强制使用 contain 隔离渲染上下文 - 仅在非 View Transitions 模式下 */
     .is-theme-transitioning:not(.use-view-transition) .post-card,
+    .is-theme-transitioning:not(.use-view-transition) .post-card-wrapper,
     .is-theme-transitioning:not(.use-view-transition) .widget,
     .is-theme-transitioning:not(.use-view-transition) .float-panel {
         contain: layout style paint !important;
