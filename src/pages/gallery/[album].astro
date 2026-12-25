@@ -286,8 +286,20 @@ const coverLqipProps = cover
     if (!customElements.get("gallery-density-control")) {
       class GalleryDensityControl extends HTMLElement {
         resizeObserver = null;
+        _initialized = false;
 
         connectedCallback() {
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", () => this.setup(), { once: true });
+          } else {
+            this.setup();
+          }
+        }
+
+        setup() {
+          if (this._initialized || !this.isConnected) return;
+          this._initialized = true;
+
           this.handleClick = this.handleClick.bind(this);
           this.addEventListener("click", this.handleClick);
 
@@ -302,12 +314,16 @@ const coverLqipProps = cover
             this.resizeObserver = new ResizeObserver(() => this.positionPill(true));
             this.resizeObserver.observe(this);
           }
+          document.fonts?.ready.then(() => this.positionPill(true));
           requestAnimationFrame(() => this.positionPill(true));
         }
 
         disconnectedCallback() {
-          this.removeEventListener("click", this.handleClick);
-          this.resizeObserver?.disconnect();
+          if (this._initialized) {
+            this.removeEventListener("click", this.handleClick);
+            this.resizeObserver?.disconnect();
+            this._initialized = false;
+          }
         }
 
         positionPill(instant = false) {

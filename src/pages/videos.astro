@@ -23,7 +23,9 @@ function getEmbedUrl(video: VideoItem): string {
 		return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bvid)}&page=${page}&high_quality=1&danmaku=0&autoplay=0`;
 	}
 	if (video.type === "youtube") {
-		const ytMatch = video.src.match(/(?:v=|youtu\.be\/|embed\/)([0-9A-Za-z_-]{11})/);
+		const ytMatch = video.src.match(
+			/(?:v=|youtu\.be\/|embed\/)([0-9A-Za-z_-]{11})/,
+		);
 		const id = ytMatch ? ytMatch[1] : video.src.trim();
 		return `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
 	}
@@ -67,17 +69,24 @@ function getEmbedUrl(video: VideoItem): string {
             />
           </div>
           {allTags.length > 0 && (
-            <div class="flex flex-wrap gap-2">
+            <div class="video-pill-bar relative flex flex-wrap gap-2" data-pill-bar>
+              <span class="video-active-pill" data-active-pill aria-hidden="true"></span>
               <button
+                type="button"
                 data-tag="all"
-                class="btn-regular px-3 py-1.5 rounded-lg bg-(--primary) text-white hover:bg-(--primary) transition-colors duration-200 text-sm font-medium"
+                data-active="true"
+                aria-pressed="true"
+                class="video-pill-btn relative z-10 px-3.5 py-1.5 rounded-lg text-sm font-medium"
               >
                 {i18n(I18nKey.all)}
               </button>
               {allTags.map((tag) => (
                 <button
+                  type="button"
                   data-tag={tag}
-                  class="btn-regular px-3 py-1.5 rounded-lg bg-(--btn-regular-bg) text-(--btn-content) hover:bg-(--btn-regular-bg-hover) transition-colors duration-200 text-sm font-medium"
+                  data-active="false"
+                  aria-pressed="false"
+                  class="video-pill-btn relative z-10 px-3.5 py-1.5 rounded-lg text-sm font-medium"
                 >
                   {tag}
                 </button>
@@ -90,11 +99,16 @@ function getEmbedUrl(video: VideoItem): string {
       <!-- 视频卡片网格 -->
       {videos.length > 0 ? (
         <>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-4">
+          <div class="videos-grid grid grid-cols-1 md:grid-cols-2 gap-6 my-4">
             {videos.map((video) => (
               <article
-                class="video-card rounded-xl overflow-hidden border border-(--line-divider) bg-(--card-bg) flex flex-col transition-all duration-200 hover:shadow-md"
+                class="video-card rounded-xl overflow-hidden border border-(--line-divider) bg-(--card-bg) flex flex-col"
                 data-tags={(video.tags || []).join(",")}
+                data-video-id={video.id}
+                data-video-type={video.type}
+                data-video-src={video.type === "mp4" ? video.src : getEmbedUrl(video)}
+                data-video-poster={video.poster || ""}
+                data-video-title={video.title}
               >
                 <div class="relative w-full aspect-video bg-black overflow-hidden">
                   {video.type === "mp4" ? (
@@ -119,9 +133,21 @@ function getEmbedUrl(video: VideoItem): string {
                   )}
                 </div>
                 <div class="p-4 flex flex-col gap-2 flex-1">
-                  <h3 class="text-lg font-bold text-neutral-900 dark:text-neutral-100 line-clamp-2">
-                    {video.title}
-                  </h3>
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="text-lg font-bold text-neutral-900 dark:text-neutral-100 line-clamp-2 flex-1">
+                      {video.title}
+                    </h3>
+                    <button
+                      type="button"
+                      data-video-theater-trigger
+                      aria-label={`聚焦播放：${video.title}`}
+                      title="影院聚焦播放"
+                      class="video-theater-btn shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-(--btn-regular-bg) text-(--btn-content) hover:bg-(--btn-regular-bg-hover) active:scale-95"
+                    >
+                      <Icon name="material-symbols:open-in-full-rounded" class="text-sm" />
+                      <span>聚焦</span>
+                    </button>
+                  </div>
                   {video.description && (
                     <p class="text-sm text-neutral-600 dark:text-neutral-400 line-clamp-2">
                       {video.description}
@@ -152,6 +178,33 @@ function getEmbedUrl(video: VideoItem): string {
             <Icon name="material-symbols:search-off-rounded" class="text-4xl mb-3" />
             <div class="text-sm">{i18n(I18nKey.searchNoResults)}</div>
           </div>
+
+          <!-- 影院聚焦弹窗 (Reference: Creme 1242079948) -->
+          <div
+            id="video-theater-modal"
+            class="video-theater-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="video-theater-title"
+            aria-hidden="true"
+            data-open="false"
+          >
+            <div class="video-theater-backdrop" data-theater-close></div>
+            <div class="video-theater-dialog" role="document">
+              <div class="video-theater-header">
+                <h2 id="video-theater-title" class="text-base sm:text-lg font-bold text-white line-clamp-1"></h2>
+                <button
+                  type="button"
+                  data-theater-close
+                  aria-label="关闭影院弹窗"
+                  class="video-theater-close-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-white/90 hover:text-white"
+                >
+                  <Icon name="material-symbols:close-rounded" class="text-xl" />
+                </button>
+              </div>
+              <div class="video-theater-stage" data-theater-stage></div>
+            </div>
+          </div>
         </>
       ) : (
         <div class="flex flex-col items-center justify-center py-16 text-neutral-400 dark:text-neutral-500">
@@ -163,39 +216,468 @@ function getEmbedUrl(video: VideoItem): string {
     </div>
   </div>
 
+  <style>
+    .video-pill-bar {
+      position: relative;
+    }
+
+    .video-active-pill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 0.5rem;
+      background-color: var(--primary);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+    }
+
+    .video-active-pill[data-ready="true"]:not([data-instant="true"]) {
+      transition:
+        transform 280ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        width 280ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        height 280ms cubic-bezier(0.22, 1.08, 0.36, 1),
+        opacity 160ms ease;
+    }
+
+    .video-active-pill[data-visible="true"] {
+      opacity: 1;
+    }
+
+    .video-pill-btn {
+      background-color: var(--btn-regular-bg);
+      color: var(--btn-content);
+      transition: color 180ms ease, background-color 180ms ease, transform 140ms ease;
+    }
+
+    .video-pill-btn:hover {
+      background-color: var(--btn-regular-bg-hover);
+    }
+
+    .video-pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .video-pill-btn[data-active="true"] {
+      background-color: transparent;
+      color: #fff;
+    }
+
+    .video-card {
+      transition:
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 220ms ease;
+    }
+
+    @media (hover: hover) {
+      .video-card:hover {
+        transform: translateY(-3px);
+        border-color: color-mix(in oklch, var(--primary) 42%, transparent);
+        box-shadow: 0 12px 28px -14px
+          color-mix(in oklch, var(--primary) 26%, rgba(15, 23, 42, 0.18));
+      }
+
+      :global(:root.dark) .video-card:hover {
+        box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    .video-theater-btn {
+      transition: background-color 160ms ease, color 160ms ease, transform 140ms ease;
+    }
+
+    .video-theater-btn:hover {
+      color: var(--primary);
+    }
+
+    @keyframes video-card-reveal {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .video-card.filter-reveal {
+      animation: video-card-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .video-theater-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1060;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition:
+        opacity 200ms ease,
+        visibility 0ms linear 200ms;
+    }
+
+    .video-theater-modal[data-open="true"] {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition:
+        opacity 220ms ease,
+        visibility 0ms linear 0ms;
+    }
+
+    .video-theater-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 14, 18, 0.8);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .video-theater-dialog {
+      position: relative;
+      z-index: 1;
+      width: min(960px, 100%);
+      border-radius: 1rem;
+      overflow: hidden;
+      background: #111418;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.65);
+      transform: translateY(10px) scale(0.95);
+      transition: transform 260ms cubic-bezier(0.22, 1.08, 0.36, 1);
+    }
+
+    .video-theater-modal[data-open="true"] .video-theater-dialog {
+      transform: translateY(0) scale(1);
+    }
+
+    .video-theater-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .video-theater-close-btn {
+      background: rgba(255, 255, 255, 0.08);
+      transition: background-color 160ms ease, transform 160ms ease;
+    }
+
+    .video-theater-close-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.06);
+    }
+
+    .video-theater-close-btn:active {
+      transform: scale(0.94);
+    }
+
+    .video-theater-stage {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+    }
+
+    .video-theater-stage :global(video),
+    .video-theater-stage :global(iframe) {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border: 0;
+      object-fit: contain;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .video-active-pill,
+      .video-pill-btn,
+      .video-card,
+      .video-theater-btn,
+      .video-theater-modal,
+      .video-theater-dialog,
+      .video-theater-close-btn {
+        transition-duration: 0.01ms !important;
+      }
+
+      .video-card.filter-reveal {
+        animation: none;
+      }
+
+      .video-card:hover,
+      .video-theater-dialog {
+        transform: none;
+      }
+    }
+  </style>
+
   <script slot="head" is:inline>
     if (!customElements.get("video-filter")) {
       class VideoFilter extends HTMLElement {
         selectedTag = "all";
+        resizeObserver = null;
+        activeSourceCard = null;
+        activeOpenerBtn = null;
+        theaterModal = null;
+        _initialized = false;
 
         connectedCallback() {
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", () => this.setup(), { once: true });
+          } else {
+            this.setup();
+          }
+        }
+
+        ensureModalPortaled() {
+          if (this.theaterModal && this.theaterModal.isConnected) {
+            return this.theaterModal;
+          }
+          const container = this.closest(".card-base");
+          document
+            .querySelectorAll('body > #video-theater-modal[data-portaled="true"]')
+            .forEach((stale) => stale.remove());
+          const modal =
+            container?.querySelector("#video-theater-modal") ||
+            document.getElementById("video-theater-modal");
+          if (modal) {
+            modal.setAttribute("data-portaled", "true");
+            document.body.appendChild(modal);
+            modal.addEventListener("click", this.handleModalClick);
+            this.theaterModal = modal;
+          }
+          return this.theaterModal;
+        }
+
+        setup() {
+          if (this._initialized || !this.isConnected) return;
+          this._initialized = true;
+
+          this.handleClick = this.handleClick.bind(this);
+          this.handleGridPlay = this.handleGridPlay.bind(this);
+          this.handleContainerClick = this.handleContainerClick.bind(this);
+          this.handleModalClick = this.handleModalClick.bind(this);
+          this.handleKeydown = this.handleKeydown.bind(this);
+          this.closeTheater = this.closeTheater.bind(this);
+
           this.addEventListener("click", this.handleClick);
           const input = this.querySelector("[data-search]");
           if (input) {
             input.addEventListener("input", () => this.applyFilters());
           }
+
+          const bar = this.querySelector("[data-pill-bar]");
+          if (bar && typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(() => this.positionPill(true));
+            this.resizeObserver.observe(bar);
+          }
+
+          const container = this.closest(".card-base");
+          container?.addEventListener("play", this.handleGridPlay, true);
+          container?.addEventListener("click", this.handleContainerClick);
+          this.ensureModalPortaled();
+
+          document.addEventListener("keydown", this.handleKeydown);
+
+          if (window.swup?.hooks) {
+            window.swup.hooks.on("visit:start", this.closeTheater);
+          }
+
+          document.fonts?.ready.then(() => this.positionPill(true));
+          requestAnimationFrame(() => this.positionPill(true));
         }
 
         disconnectedCallback() {
+          if (!this._initialized) return;
+          this.closeTheater(false);
           this.removeEventListener("click", this.handleClick);
+          this.resizeObserver?.disconnect();
+          const container = this.closest(".card-base");
+          container?.removeEventListener("play", this.handleGridPlay, true);
+          container?.removeEventListener("click", this.handleContainerClick);
+          if (this.theaterModal) {
+            this.theaterModal.removeEventListener("click", this.handleModalClick);
+            this.theaterModal.remove();
+            this.theaterModal = null;
+          }
+          document.removeEventListener("keydown", this.handleKeydown);
+          this._initialized = false;
+        }
+
+        positionPill(instant = false) {
+          const pill = this.querySelector("[data-active-pill]");
+          const activeBtn = this.querySelector('button[data-active="true"]');
+          if (!pill || !activeBtn) return;
+
+          if (instant) pill.setAttribute("data-instant", "true");
+          pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+          pill.style.width = `${activeBtn.offsetWidth}px`;
+          pill.style.height = `${activeBtn.offsetHeight}px`;
+          pill.setAttribute("data-visible", "true");
+
+          if (instant) {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                pill.setAttribute("data-ready", "true");
+                pill.removeAttribute("data-instant");
+              });
+            });
+          }
+        }
+
+        handleGridPlay(e) {
+          const target = e.target;
+          if (!(target instanceof HTMLVideoElement)) return;
+          if (!target.closest(".videos-grid")) return;
+
+          const container = this.closest(".card-base");
+          container?.querySelectorAll(".videos-grid video").forEach((vid) => {
+            if (vid !== target && !vid.paused) {
+              vid.pause();
+            }
+          });
+        }
+
+        handleContainerClick(e) {
+          const trigger = e.target.closest("[data-video-theater-trigger]");
+          if (trigger) {
+            const card = trigger.closest(".video-card");
+            if (card) this.openTheater(card, trigger);
+          }
+        }
+
+        handleModalClick(e) {
+          if (e.target.closest("[data-theater-close]")) {
+            this.closeTheater(true);
+          }
+        }
+
+        handleKeydown(e) {
+          if (e.key === "Escape") {
+            const modal = this.theaterModal || document.getElementById("video-theater-modal");
+            if (modal?.getAttribute("data-open") === "true") {
+              this.closeTheater(true);
+            }
+          }
+        }
+
+        openTheater(card, openerBtn) {
+          const modal = this.ensureModalPortaled();
+          const stage = modal?.querySelector("[data-theater-stage]");
+          const titleEl = modal?.querySelector("#video-theater-title");
+          if (!modal || !stage || !titleEl) return;
+
+          // Pause all inline card videos
+          const container = this.closest(".card-base");
+          container?.querySelectorAll(".videos-grid video").forEach((vid) => {
+            if (!vid.paused) vid.pause();
+          });
+
+          this.activeSourceCard = card;
+          this.activeOpenerBtn = openerBtn;
+
+          const type = card.dataset.videoType || "mp4";
+          const src = card.dataset.videoSrc || "";
+          const poster = card.dataset.videoPoster || "";
+          const title = card.dataset.videoTitle || "";
+          titleEl.textContent = title;
+          stage.innerHTML = "";
+
+          if (type === "mp4") {
+            const cardVideo = card.querySelector("video");
+            const startTime =
+              cardVideo && Number.isFinite(cardVideo.currentTime)
+                ? cardVideo.currentTime
+                : 0;
+
+            const videoEl = document.createElement("video");
+            videoEl.src = src;
+            if (poster) videoEl.poster = poster;
+            videoEl.controls = true;
+            videoEl.playsInline = true;
+            videoEl.preload = "auto";
+            videoEl.addEventListener(
+              "loadedmetadata",
+              () => {
+                if (startTime > 0 && Number.isFinite(videoEl.duration)) {
+                  videoEl.currentTime = Math.min(startTime, videoEl.duration);
+                }
+                videoEl.play().catch(() => {});
+              },
+              { once: true },
+            );
+            stage.appendChild(videoEl);
+          } else {
+            const iframe = document.createElement("iframe");
+            iframe.src = src;
+            iframe.title = title;
+            iframe.allowFullscreen = true;
+            iframe.referrerPolicy = "no-referrer";
+            iframe.allow =
+              "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen";
+            stage.appendChild(iframe);
+          }
+
+          modal.setAttribute("data-open", "true");
+          modal.setAttribute("aria-hidden", "false");
+          document.documentElement.style.overflow = "hidden";
+          modal.querySelector(".video-theater-close-btn")?.focus();
+        }
+
+        closeTheater(restoreFocus = false) {
+          const modal = this.theaterModal || document.getElementById("video-theater-modal");
+          if (!modal || modal.getAttribute("data-open") !== "true") return;
+
+          const stage = modal.querySelector("[data-theater-stage]");
+          const theaterVideo = stage?.querySelector("video");
+          if (theaterVideo) {
+            const syncTime = Number.isFinite(theaterVideo.currentTime)
+              ? theaterVideo.currentTime
+              : 0;
+            theaterVideo.pause();
+            if (this.activeSourceCard) {
+              const cardVideo = this.activeSourceCard.querySelector("video");
+              if (cardVideo && syncTime > 0) {
+                try {
+                  cardVideo.currentTime = syncTime;
+                } catch {}
+              }
+            }
+            theaterVideo.removeAttribute("src");
+            theaterVideo.load();
+          }
+
+          if (stage) stage.innerHTML = "";
+          modal.setAttribute("data-open", "false");
+          modal.setAttribute("aria-hidden", "true");
+          document.documentElement.style.overflow = "";
+
+          const opener = this.activeOpenerBtn;
+          this.activeSourceCard = null;
+          this.activeOpenerBtn = null;
+          if (restoreFocus && opener && opener.isConnected) {
+            opener.focus();
+          }
         }
 
         handleClick(e) {
-          const button = e.target.closest("button");
+          const button = e.target.closest("button[data-tag]");
           if (!button) return;
 
-          this.selectedTag = button.dataset.tag;
-          const filters = this.querySelectorAll("button");
-
-          filters.forEach((f) => {
-            f.classList.remove("bg-(--primary)", "text-white", "hover:bg-(--primary)");
-            f.classList.add("bg-(--btn-regular-bg)", "text-(--btn-content)", "hover:bg-(--btn-regular-bg-hover)");
-            if (f === button) {
-              f.classList.remove("bg-(--btn-regular-bg)", "text-(--btn-content)", "hover:bg-(--btn-regular-bg-hover)");
-              f.classList.add("bg-(--primary)", "text-white", "hover:bg-(--primary)");
-            }
+          this.selectedTag = button.dataset.tag || "all";
+          this.querySelectorAll("button[data-tag]").forEach((f) => {
+            const active = f === button;
+            f.setAttribute("data-active", String(active));
+            f.setAttribute("aria-pressed", String(active));
           });
 
+          this.positionPill(false);
           this.applyFilters();
         }
 
@@ -207,13 +689,14 @@ function getEmbedUrl(video: VideoItem): string {
           const query = (input?.value || "").toLowerCase().trim();
           const cards = container.querySelectorAll(".video-card");
 
-          let hasVisible = false;
+          let visibleIdx = 0;
           cards.forEach((card) => {
-            const tags = (card.dataset.tags || "").split(",");
+            const tags = (card.dataset.tags || "").split(",").filter(Boolean);
             const title = (card.querySelector("h3")?.textContent || "").toLowerCase();
             const desc = (card.querySelector("p")?.textContent || "").toLowerCase();
 
-            const tagMatch = this.selectedTag === "all" || (this.selectedTag && tags.includes(this.selectedTag));
+            const tagMatch =
+              this.selectedTag === "all" || tags.includes(this.selectedTag);
             const searchMatch =
               !query ||
               title.includes(query) ||
@@ -221,17 +704,27 @@ function getEmbedUrl(video: VideoItem): string {
               tags.some((t) => t.toLowerCase().includes(query));
 
             if (tagMatch && searchMatch) {
+              const wasHidden = card.style.display === "none";
               card.style.display = "";
-              hasVisible = true;
+              if (wasHidden) {
+                card.classList.remove("filter-reveal");
+                void card.offsetWidth;
+                card.style.animationDelay = `${Math.min(visibleIdx * 24, 120)}ms`;
+                card.classList.add("filter-reveal");
+              }
+              visibleIdx += 1;
             } else {
+              const vid = card.querySelector("video");
+              if (vid && !vid.paused) vid.pause();
               card.style.display = "none";
+              card.classList.remove("filter-reveal");
             }
           });
 
           const emptyEl = container.querySelector(".videos-empty");
           if (emptyEl) {
-            emptyEl.classList.toggle("hidden", hasVisible);
-            emptyEl.classList.toggle("flex", !hasVisible);
+            emptyEl.classList.toggle("hidden", visibleIdx > 0);
+            emptyEl.classList.toggle("flex", visibleIdx === 0);
           }
         }
       }

@@ -52,7 +52,7 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
 
       <!-- 搜索框 + 标签筛选 -->
       {albums.length > 0 && (
-        <gallery-filter class="mb-6">
+        <gallery-filter class="block mb-6">
           <div class="relative mb-3">
             <Icon
               name="material-symbols:search"
@@ -204,8 +204,20 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
       class GalleryFilter extends HTMLElement {
         selectedTag = "all";
         resizeObserver = null;
+        _initialized = false;
 
         connectedCallback() {
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", () => this.setup(), { once: true });
+          } else {
+            this.setup();
+          }
+        }
+
+        setup() {
+          if (this._initialized || !this.isConnected) return;
+          this._initialized = true;
+
           this.handleClick = this.handleClick.bind(this);
           this.addEventListener("click", this.handleClick);
           const input = this.querySelector("[data-search]");
@@ -217,12 +229,16 @@ const allTags = [...new Set(albums.flatMap((a) => a.tags || []))].sort();
             this.resizeObserver = new ResizeObserver(() => this.positionPill(true));
             this.resizeObserver.observe(bar);
           }
+          document.fonts?.ready.then(() => this.positionPill(true));
           requestAnimationFrame(() => this.positionPill(true));
         }
 
         disconnectedCallback() {
-          this.removeEventListener("click", this.handleClick);
-          this.resizeObserver?.disconnect();
+          if (this._initialized) {
+            this.removeEventListener("click", this.handleClick);
+            this.resizeObserver?.disconnect();
+            this._initialized = false;
+          }
         }
 
         positionPill(instant = false) {
